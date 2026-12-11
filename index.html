@@ -950,6 +950,13 @@ input, textarea { font-family: inherit; }
   color: #f0d9ad; font-family: var(--serif); font-size: 13px; letter-spacing: .14em;
 }
 #enter-world.need-rotate .ew-landscape { display: inline-block; }
+#rotate-guard { flex-direction: column; gap: 18px; text-align: center; padding: 24px; }
+#rotate-resume {
+  min-height: 46px; padding: 0 24px; border-radius: 8px;
+  border: 1px solid rgba(201,162,94,.55); background: rgba(201,162,94,.14);
+  color: #f2dfbb; font-family: var(--serif); font-size: 15px; letter-spacing: .16em;
+}
+#rotate-resume:active { background: rgba(201,162,94,.24); }
 
 </style>
 </head>
@@ -1138,7 +1145,7 @@ input, textarea { font-family: inherit; }
   </div>
 </div>
 
-<div id="rotate-guard" class="hidden" style="display:none"><span>请横屏继续游戏</span></div>
+<div id="rotate-guard" class="hidden" style="display:none"><span>请横屏继续游戏</span><button id="rotate-resume" type="button">继续游戏</button></div>
 
 <script>
 window.__err = [];
@@ -60143,6 +60150,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     $('modal-layer').classList.add('hidden');
     $('choice-layer').classList.add('hidden');
     $('title-screen').classList.remove('out');
+    orientationDismissed = false;
     $('rotate-guard').classList.add('hidden');
     $('rotate-guard').style.display = 'none';
     $('loading').classList.remove('visible');
@@ -60263,6 +60271,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
 
   /* ---------------- 进入世界 / 手机横屏 ---------------- */
   let enterGateActive = false, enterGateDone = false, enterGateProgress = 0, enterGateTimer = null, enterGatePoll = null, enterGateCb = null, enterGateNick = '';
+  let orientationDismissed = false;
   G.isPhone = function () {
     try { if (new URLSearchParams(location.search).get('desktop') === '1') return false; } catch (e) {}
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -60326,6 +60335,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
   G.enterWorld = function (nick, cb) {
     enterGateNick = String(nick || '侦探').trim() || '侦探';
     enterGateCb = cb; enterGateDone = false; enterGateActive = true; enterGateProgress = 0;
+    orientationDismissed = false;
     // 必须在点击手势里请求横屏；旋转/全屏失败时下面的按钮仍可再试
     G.requestLandscape();
     const el = $('enter-world');
@@ -60362,7 +60372,9 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     const titleVisible = !$('title-screen').classList.contains('out');
     let show = false, msg = '';
     if (G.isPhone() && !enterGateActive) {
-      if (titleVisible && !enterIsPortrait()) {
+      if (orientationDismissed) {
+        show = false;
+      } else if (titleVisible && !enterIsPortrait()) {
         show = true; msg = '请竖屏查看主菜单';
       } else if (!titleVisible && enterIsPortrait() && state.started && state.phase !== 'menu') {
         show = true; msg = '请横屏继续游戏';
@@ -60382,6 +60394,14 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
   $('ew-landscape').addEventListener('click', function () {
     G.requestLandscape();
     setTimeout(function () { G.syncEnterGate(); }, 500);
+  });
+  $('rotate-resume').addEventListener('click', function () {
+    orientationDismissed = true;
+    G.requestLandscape();
+    const g = $('rotate-guard');
+    g.classList.add('hidden');
+    g.style.display = 'none';
+    setTimeout(function () { G.updateOrientationGuard(); }, 600);
   });
 
   /* ---------------- 按钮 ---------------- */
