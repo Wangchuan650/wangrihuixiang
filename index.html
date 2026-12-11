@@ -857,10 +857,18 @@ input, textarea { font-family: inherit; }
   .title-credit { display: none; }
   .title-clock { width: 74vh; opacity: .55; }
   .envelope-btn { top: 10px; right: 12px; }
-  #topbar { padding-top: calc(4px + var(--safe-top)); }
+  #topbar { padding: calc(5px + var(--safe-top)) calc(8px + var(--safe-right)) 6px calc(8px + var(--safe-left)); }
+  .top-left, .top-right { gap: 5px; }
+  #quality-badge, #recenter-btn { display: none !important; }
+  .hud-btn { padding: 8px 10px; min-width: 42px; }
+  .hud-btn .lbl { display: none; }
+  #chapter-badge { font-size: 10px; padding: 5px 7px; }
+  #scene-title { font-size: 12px; max-width: 27vw; }
   .pill { top: calc(44px + var(--safe-top)); }
-  #joystick { width: 84px; height: 84px; bottom: calc(14px + var(--safe-bottom)); left: calc(14px + var(--safe-left)); }
-  #action-btn { width: 60px; height: 60px; bottom: calc(18px + var(--safe-bottom)); right: calc(16px + var(--safe-right)); }
+  #joystick { width: 116px; height: 116px; bottom: calc(18px + var(--safe-bottom)); left: calc(18px + var(--safe-left)); }
+  .joy-ring { inset: 17px; }
+  .joy-stick { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  #action-btn { width: 70px; height: 70px; bottom: calc(22px + var(--safe-bottom)); right: calc(20px + var(--safe-right)); }
   #rotate-hint { display: none; }
   #dialogue { padding-bottom: calc(8px + var(--safe-bottom)); }
   .dlg-card { padding: 10px 14px 6px; }
@@ -54507,7 +54515,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
           { k: 'neat', t: '（清秀但略显急促的笔迹）我是鸥千面，欢迎来侦探社！有什么需要准备的可以电话联系我们，我们都会提前准备好~社长喊我干活了我就写这么多吧，期待你的到来哦~' },
           { k: 'small', t: '（工整但字偏小的笔迹）您好，我是蓉哥特。欢迎来侦探社交流学习。冒昧问一下……您喜欢猫吗？如果您也喜欢我们到时候可以聊聊小猫。' },
           { k: 'print', t: '（没什么连笔的字迹）侦探你好我是晨序员，社长让我们都写一下欢迎您和想对您说的话。我欢迎您来。至于想对您说的话……对了，别叫错我的名字，不然你会发现所有人会异口同声地说：第一，我不叫魏。' },
-          { k: 'cursive', t: '（连笔字迹）哎哟喂我终于整完卷宗了您好啊这位侦探终于轮到我写了，您准备什么时候来啊？过来远不远？把这封信留好啊张公子白纸黑字写着要包了你所有的支出的。您喜欢看书吗？喜欢什么类型的书？我干脆各种类型的侦探书都带几本来你挑挑看有喜欢的就送你了。我们都盼着您过来交流呢！可一定要来啊。' }
+          { k: 'cursive', t: '（连笔字迹）哎哟喂我终于整完卷宗了您好啊这位侦探终于轮到我写了，您准备什么时候来啊？过来远不远？把这封信留好啊张公子白纸黑字写着要包了你所有的支出的。您喜欢看书吗？喜欢什么类型的书？我干脆各种类型的侦探小说都带几本来你挑挑看有喜欢的就送你了。我们都盼着您过来交流呢！可一定要来啊。' }
         ] }
       ],
       sign: '盼复\n嘿嘿嘿侦探社\n？年？月？日'
@@ -56997,14 +57005,25 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     mode: null, muted: false, sfxMuted: false, timer: null, nodes: [], started: false
   };
 
+  A.isPhone = function () {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+    return (coarse || touch) && Math.min(screen.width, screen.height) < 1100;
+  };
+  A.musicLevel = .5;
+
   A.init = function () {
     if (A.ctx) return;
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
     const ctx = A.ctx = new C();
-    A.master = ctx.createGain(); A.master.gain.value = .9; A.master.connect(ctx.destination);
+    A.comp = ctx.createDynamicsCompressor();
+    A.comp.threshold.value = -18; A.comp.knee.value = 20; A.comp.ratio.value = 4;
+    A.comp.attack.value = .004; A.comp.release.value = .25;
+    A.comp.connect(ctx.destination);
+    A.master = ctx.createGain(); A.master.gain.value = .86; A.master.connect(A.comp);
     A.musicGain = ctx.createGain(); A.musicGain.gain.value = .0; A.musicGain.connect(A.master);
-    A.sfxGain = ctx.createGain(); A.sfxGain.gain.value = .85; A.sfxGain.connect(A.master);
+    A.sfxGain = ctx.createGain(); A.sfxGain.gain.value = .82; A.sfxGain.connect(A.master);
     A.started = true;
   };
 
@@ -57051,10 +57070,14 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     stopNodes(A.nodes); A.nodes = [];
     if (A.timer) { clearInterval(A.timer); A.timer = null; }
     if (mode === 'off' || A.muted) { A.musicGain.gain.setTargetAtTime(0, A.ctx.currentTime, .5); return; }
-    A.musicGain.gain.setTargetAtTime(.5, A.ctx.currentTime, 1.2);
+    const mobile = A.isPhone();
+    A.musicLevel = mobile ? .3 : .5;
+    A.musicGain.gain.setTargetAtTime(A.musicLevel, A.ctx.currentTime, 1.2);
     const ctx = A.ctx;
     if (mode === 'explore') {
-      A.nodes = A.nodes.concat(pad(110, .035), pad(164.81, .024), pad(220, .018));
+      A.nodes = mobile
+        ? A.nodes.concat(pad(220, .018), pad(277.18, .013), pad(329.63, .01))
+        : A.nodes.concat(pad(110, .035), pad(164.81, .024), pad(220, .018));
       let step = 0;
       const notes = [329.63, 392, 440, 392, 293.66, 261.63];
       A.timer = setInterval(function () {
@@ -57063,31 +57086,37 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
         const o = ctx.createOscillator(); const g = ctx.createGain();
         o.type = 'sine'; o.frequency.value = f;
         g.gain.setValueAtTime(0, ctx.currentTime);
-        g.gain.linearRampToValueAtTime(.05, ctx.currentTime + .02);
+        g.gain.linearRampToValueAtTime(mobile ? .028 : .05, ctx.currentTime + .02);
         g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + 2.4);
         o.connect(g); g.connect(A.musicGain); o.start(); o.stop(ctx.currentTime + 2.5);
       }, 3800);
     } else if (mode === 'hall') {
-      A.nodes = A.nodes.concat(pad(55, .06, 'sawtooth'), pad(82.4, .03), pad(110, .022));
+      A.nodes = mobile
+        ? A.nodes.concat(pad(110, .024, 'sine'), pad(164.81, .017), pad(220, .012))
+        : A.nodes.concat(pad(55, .06, 'sawtooth'), pad(82.4, .03), pad(110, .022));
       A.timer = setInterval(function () {
         if (!A.ctx || A.muted) return;
         const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(70, ctx.currentTime);
-        o.frequency.exponentialRampToValueAtTime(38, ctx.currentTime + .4);
-        g.gain.setValueAtTime(.06, ctx.currentTime);
+        o.type = 'sine'; o.frequency.setValueAtTime(mobile ? 90 : 70, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(mobile ? 62 : 38, ctx.currentTime + .4);
+        g.gain.setValueAtTime(.045, ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .5);
         o.connect(g); g.connect(A.musicGain); o.start(); o.stop(ctx.currentTime + .55);
       }, 1900);
     } else if (mode === 'ending') {
-      A.nodes = A.nodes.concat(pad(49, .075, 'sawtooth'), pad(73.4, .04), pad(98, .025));
+      A.nodes = mobile
+        ? A.nodes.concat(pad(110, .04), pad(146.83, .026), pad(196, .018))
+        : A.nodes.concat(pad(49, .075, 'sawtooth'), pad(73.4, .04), pad(98, .025));
     } else if (mode === 'credits') {
-      A.nodes = A.nodes.concat(pad(110, .03), pad(138.6, .02), pad(164.8, .015));
+      A.nodes = mobile
+        ? A.nodes.concat(pad(220, .02), pad(277.18, .014), pad(329.63, .011))
+        : A.nodes.concat(pad(110, .03), pad(138.6, .02), pad(164.8, .015));
     }
   };
 
   A.toggleMusic = function () {
     A.muted = !A.muted;
-    if (A.ctx) A.musicGain.gain.setTargetAtTime(A.muted ? 0 : .5, A.ctx.currentTime, .3);
+    if (A.ctx) A.musicGain.gain.setTargetAtTime(A.muted ? 0 : A.musicLevel, A.ctx.currentTime, .3);
     return A.muted;
   };
 
@@ -57352,7 +57381,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     st.scene.add(M.paper(0, .84, .9, .4, .55, .2));
     st.scene.add(M.paper(.3, .84, 1.2, .35, .5, -.3));
     st.scene.add(M.paper(-.5, .84, -.2, .38, .52, .5));
-    st.scene.add(M.laptop(-1.6, .84, -.7, .4));
+    st.scene.add(M.laptop(-.8, .84, -.7, .4));
     st.scene.add(M.books(.8, .84, -1.6, 3));
     st.scene.add(M.makeupBox(2.2, .84, -1.4, true));
     st.scene.add(M.handbag(4.2, 0, -2.6, 0x2a2428));
@@ -57424,7 +57453,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
       hs(st, 'mt_notebook', '桌上笔记本', [-.5, .95, 1.2], { radius: 1.3, phase: 'ch1' });
       hs(st, 'mt_canister', '倒下的罐子', [3.8, .3, -2.2], { radius: 1.3, phase: 'ch1' });
       hs(st, 'mt_ou_body', '鸥千面尸体', [3.5, .55, -2.6], { radius: 1.5, phase: 'ch1' });
-      hs(st, 'mt_pc', '桌上电脑', [-1.6, 1.0, -.7], { radius: 1.3, phase: 'ch1' });
+      hs(st, 'mt_pc', '桌上电脑', [-.8, 1.0, -.7], { radius: 1.3, phase: 'ch1' });
       hs(st, 'mt_diary', '包包旁日记本', [4.4, .25, -3.1], { radius: 1.3, phase: 'ch1' });
       hs(st, 'mt_breaker', '侦探社大门·电闸', [-1.35, 1.7, 5.1], { radius: 1.5, phase: 'ch1' });
       hs(st, 'mt_trophy', '地上奖杯', [2.15, .25, .2], { radius: 1.3, phase: 'ch1' });
@@ -59712,7 +59741,8 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
         const el = document.createElement('p');
         if (typeof p === 'string') el.textContent = p;
         else {
-          p.runs.forEach(function (run) {
+          p.runs.forEach(function (run, i) {
+            if (i) el.appendChild(document.createElement('br'));
             const span = document.createElement('span');
             span.className = 'hand-' + run.k;
             span.textContent = run.t;
