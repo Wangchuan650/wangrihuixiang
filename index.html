@@ -934,6 +934,12 @@ input, textarea { font-family: inherit; }
 #cinematic:not(.hidden) { animation: cineIn .75s ease both; }
 @keyframes cineIn { from { opacity: 0; } to { opacity: 1; } }
 
+.ew-landscape {
+  display: none; margin: 14px auto 0; padding: 9px 18px; border-radius: 7px;
+  border: 1px solid rgba(201,162,94,.55); background: rgba(201,162,94,.12);
+  color: #f0d9ad; font-family: var(--serif); font-size: 13px; letter-spacing: .14em;
+}
+#enter-world.need-rotate .ew-landscape { display: inline-block; }
 
 </style>
 </head>
@@ -1117,6 +1123,7 @@ input, textarea { font-family: inherit; }
     <div class="ew-bar"><i id="ew-bar-fill"></i></div>
     <div class="ew-status" id="ew-status">正在打开侦探社的门…</div>
     <div class="ew-rotate" id="ew-rotate">请横屏，侦探社的门需要横向打开</div>
+    <button id="ew-landscape" class="ew-landscape" type="button">进入横屏</button>
     <div class="ew-welcome" id="ew-welcome"></div>
   </div>
 </div>
@@ -60096,6 +60103,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     G.cineAbort = true;
     disposeMap();
     cancelFade();
+    G.releaseOrientation();
     G.endCinematic();
     $('hud').classList.add('hidden');
     $('map-screen').classList.add('hidden');
@@ -60221,9 +60229,34 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
   requestAnimationFrame(tick);
 
   /* ---------------- 进入世界 / 手机横屏 ---------------- */
-  let enterGateActive = false, enterGateDone = false, enterGateProgress = 0, enterGateTimer = null, enterGateCb = null, enterGateNick = '';
+  let enterGateActive = false, enterGateDone = false, enterGateProgress = 0, enterGateTimer = null, enterGatePoll = null, enterGateCb = null, enterGateNick = '';
   G.isPhone = function () {
-    return window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 920;
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+    return (coarse || touch) && Math.min(screen.width, screen.height) < 1100;
+  };
+  G.requestLandscape = function () {
+    if (!G.isPhone()) return;
+    const root = document.documentElement;
+    let p = Promise.resolve();
+    try {
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        p = root.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
+      }
+    } catch (e) {}
+    p.then(function () {
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(function () {});
+        }
+      } catch (e) {}
+    }).catch(function () {});
+  };
+  G.releaseOrientation = function () {
+    try {
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    } catch (e) {}
   };
   function enterIsPortrait() { return window.innerHeight > window.innerWidth; }
   function paintEnterGate() {
@@ -60241,6 +60274,7 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
     if (G.isPhone() && enterIsPortrait()) { paintEnterGate(); return; }
     enterGateDone = true;
     clearInterval(enterGateTimer);
+    clearInterval(enterGatePoll);
     const el = $('enter-world');
     el.classList.remove('need-rotate');
     $('ew-status').textContent = '门已打开';
@@ -60258,12 +60292,15 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
   G.enterWorld = function (nick, cb) {
     enterGateNick = String(nick || '侦探').trim() || '侦探';
     enterGateCb = cb; enterGateDone = false; enterGateActive = true; enterGateProgress = 0;
+    // 必须在点击手势里请求横屏；旋转/全屏失败时下面的按钮仍可再试
+    G.requestLandscape();
     const el = $('enter-world');
     el.style.display = 'flex';
     el.classList.remove('hidden', 'out', 'welcome');
     $('ew-welcome').textContent = '';
     paintEnterGate();
     clearInterval(enterGateTimer);
+    clearInterval(enterGatePoll);
     enterGateTimer = setInterval(function () {
       if (enterGateDone) return;
       enterGateProgress = Math.min(1, enterGateProgress + .045);
@@ -60273,6 +60310,11 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
         if (!(G.isPhone() && enterIsPortrait())) finishEnterGate();
       }
     }, 80);
+    enterGatePoll = setInterval(function () {
+      if (!enterGateActive) { clearInterval(enterGatePoll); return; }
+      paintEnterGate();
+      if (enterGateProgress >= 1 && !(G.isPhone() && enterIsPortrait())) finishEnterGate();
+    }, 350);
     setTimeout(function () { if (enterGateProgress >= 1) finishEnterGate(); }, 2100);
   };
   G.syncEnterGate = function () {
@@ -60302,6 +60344,10 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
   });
   window.addEventListener('orientationchange', function () {
     setTimeout(function () { G.syncEnterGate(); G.updateOrientationGuard(); }, 260);
+  });
+  $('ew-landscape').addEventListener('click', function () {
+    G.requestLandscape();
+    setTimeout(function () { G.syncEnterGate(); }, 500);
   });
 
   /* ---------------- 按钮 ---------------- */
