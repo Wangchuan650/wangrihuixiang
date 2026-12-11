@@ -60503,7 +60503,23 @@ Object.assign(window.THREE={},{ACESFilmicToneMapping:ACESFilmicToneMapping,AddEq
   } catch (e) {}
   window.addEventListener('pagehide', function () { try { G.save(); } catch (e) {} });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { try { G.save(); } catch (e) {} }
+    if (document.hidden) { try { G.save(); } catch (e) {} return; }
+    setTimeout(function () {
+      const playing = state.started && state.phase !== 'menu' && !$('title-screen').classList.contains('out');
+      if (!playing) return;
+      orientationDismissed = false;
+      G.requestLandscape();
+      G.syncEnterGate();
+      G.updateOrientationGuard();
+    }, 300);
+  });
+  window.addEventListener('pageshow', function () {
+    setTimeout(function () {
+      const playing = state.started && state.phase !== 'menu' && !$('title-screen').classList.contains('out');
+      if (!playing) return;
+      orientationDismissed = false;
+      G.updateOrientationGuard();
+    }, 300);
   });
 
   G.debugScene = function (id, phase, mode) {
